@@ -25,13 +25,6 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Ensure Storage Container Exists
-        run: |
-          az storage container create \
-            --name tfstate \
-            --account-name tfstate3331lesson \
-            --auth-mode login
-
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
 
@@ -47,13 +40,22 @@ jobs:
       - name: Terraform Plan
         run: terraform plan -out=tfplan
 
+      - name: Terraform Apply
+        run: terraform apply -auto-approve tfplan
+
       - name: Verify Remote State Blob
-        if: github.event_name == 'workflow_dispatch'
         run: |
-          az storage blob exists \
+          EXISTS=$(az storage blob exists \
             --account-name tfstate3331lesson \
             --container-name tfstate \
             --name terraform.tfstate \
             --auth-mode login \
             --query exists \
-            --output tsv
+            --output tsv)
+
+          if [ "$EXISTS" != "true" ]; then
+            echo "ERROR: terraform.tfstate was not found in Azure Blob Storage!"
+            exit 1
+          fi
+
+          echo "SUCCESS: terraform.tfstate exists in Azure Blob Storage."
